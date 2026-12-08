@@ -1,0 +1,50 @@
+# Training configuration for Qwen3.5-4B Unsupervised Continued Pre-Training (CPT)
+model:
+  model_id: "Qwen/Qwen3.5-4B"
+  alternative_models:
+    - "Qwen/Qwen3.5-2B"
+    - "Qwen/Qwen3.5-0.8B"
+    - "Qwen/Qwen3.5-9B"
+    - "Qwen/Qwen2.5-3B-Instruct"
+    - "Qwen/Qwen2.5-1.5B-Instruct"
+  trust_remote_code: true
+  tuning_mode: "qlora"
+  use_4bit: null
+  use_8bit: null
+
+qlora:
+  bits: 4
+  quant_type: "nf4"
+  double_quant: true
+  compute_dtype: "auto"
+
+lora:
+  r: 16
+  lora_alpha: 32
+  lora_dropout: 0.05
+  # Adapts all linear layers across Qwen3.5 hybrid GatedDeltaNet + GQA + MLP blocks
+  target_modules: "all-linear"
+
+training:
+  # Unsupervised CPT causal language modeling over raw {"text": "..."} documents
+  dataset_text_field: "text"
+  packing: false
+  num_train_epochs: 2
+  per_device_train_batch_size: 1
+  per_device_eval_batch_size: 1
+  gradient_accumulation_steps: 16
+  # Gentler LR preserves base conversational instruction-following while adapting Hinglish spiritual voice
+  learning_rate: 1.0e-4
+  warmup_ratio: 0.05
+  weight_decay: 0.01
+  max_length: 1024
+  gradient_checkpointing: true
+  load_best_model_at_end: true
+  logging_steps: 10
+  eval_steps: 50
+  save_total_limit: 2
+  output_dir: "./output/qwen-gita-cpt-qlora"
+  versioned: true
+  description: "Unsupervised CPT Qwen3.5-4B 4-bit QLoRA run on bilingual Hinglish Bhagavad Gita corpus"
+  init_adapter_path: null
+  resume_from_checkpoint: null

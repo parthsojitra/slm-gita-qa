@@ -1,0 +1,18 @@
+# Unsupervised Continued Pre-Training (CPT) corpus generation configuration
+dataset:
+  corpus_path: "./data/corpus/gita_verses.jsonl"
+  chapters_path: "./data/corpus/gita_chapters.jsonl"
+  output_dir: "./data"
+  val_split: 0.10
+  test_split: 0.10
+  seed: 42
+  window_size: 3
+  holdout_eval_verses: true
+  # Optional path to external plain-text or JSONL spiritual corpus (.txt/.md/.jsonl/.json/.csv)
+  external_text_path: null
+
+distribution:
+  verse_bilingual_ratio: 0.35
+  hinglish_contemplation_ratio: 0.35
+  chapter_sequence_ratio: 0.25
+  chapter_summary_ratio: 0.05

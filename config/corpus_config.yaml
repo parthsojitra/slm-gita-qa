@@ -1,0 +1,16 @@
+# Canonical Bhagavad Gita corpus ingestion configuration
+source:
+  # Public-domain Unlicense dataset from https://github.com/gita/gita
+  raw_dir: "./data/raw"
+  base_url: "https://raw.githubusercontent.com/gita/gita/main/data"
+  primary_author: "Swami Sivananda"
+  secondary_authors:
+    - "Swami Gambirananda"
+    - "Dr. S. Sankaranarayan"
+  hindi_author: "Swami Tejomayananda"
+  hindi_fallbacks:
+    - "Swami Ramsukhdas"
+
+output:
+  verses_path: "./data/corpus/gita_verses.jsonl"
+  chapters_path: "./data/corpus/gita_chapters.jsonl"
