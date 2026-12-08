@@ -19,6 +19,7 @@ from slm_gita.models.model_loader import (
     get_lora_config,
     resolve_adapter_path,
     resolve_quantization_settings_from_config,
+    resolve_tuning_mode,
 )
 from slm_gita.training.trainer import (
     GitaCPTTrainingPipeline,
@@ -134,6 +135,9 @@ def test_lora_and_quantization_resolution():
     cfg = get_lora_config(r=16, lora_alpha=32)
     assert cfg.target_modules == "all-linear"
 
+    assert resolve_tuning_mode() == ("qlora", True, False)
+    assert resolve_tuning_mode(use_4bit=False) == ("lora", False, False)
+
     resolved = resolve_quantization_settings_from_config(
         {"model": {"tuning_mode": "qlora"}, "qlora": {"bits": 4, "quant_type": "nf4"}},
         cli_tuning_mode="lora",
@@ -188,6 +192,7 @@ def test_versioned_cpt_pipeline_runs_with_dummy_model(tmp_path: Path, dummy_toke
     )
     assert metrics["run_id"] == "run_cpt_01"
     assert metrics["training_mode"] == "unsupervised_cpt"
+    assert metrics["tuning_mode"] == "qlora"
     assert "eval_perplexity" in metrics
     assert (out_dir / "latest" / "run_metadata.json").exists()
 

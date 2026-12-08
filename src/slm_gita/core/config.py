@@ -125,10 +125,12 @@ class Settings:
 
     @property
     def tuning_mode(self) -> str:
-        """Fine-tuning adaptation method: 'lora' (unquantized) or 'qlora' (quantized)."""
+        """Fine-tuning adaptation method: 'qlora' (default, quantized) or 'lora' (unquantized)."""
         explicit = os.getenv("SLM_TUNING_MODE", "").strip().lower()
-        use_4 = self._parse_bool_env("SLM_USE_4BIT") is True
-        use_8 = self._parse_bool_env("SLM_USE_8BIT") is True
+        parsed_4 = self._parse_bool_env("SLM_USE_4BIT")
+        parsed_8 = self._parse_bool_env("SLM_USE_8BIT")
+        use_4 = parsed_4 is True
+        use_8 = parsed_8 is True
         if use_4 and use_8:
             raise ValueError("Cannot set both SLM_USE_4BIT=true and SLM_USE_8BIT=true.")
         if explicit:
@@ -144,7 +146,9 @@ class Settings:
             return explicit
         if use_4 or use_8:
             return "qlora"
-        return "lora"
+        if parsed_4 is False and parsed_8 is not True:
+            return "lora"
+        return "qlora"
 
     @property
     def qlora_bits(self) -> int:

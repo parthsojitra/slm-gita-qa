@@ -7,7 +7,7 @@
 | `SLM_MODEL_ID` | `Qwen/Qwen3.5-4B` | Base Hugging Face model ID or local path |
 | `SLM_MODEL_REVISION` | *unset* | Git commit hash to pin weights |
 | `SLM_ADAPTER_PATH` | *unset* | CPT LoRA adapter directory (auto-resolves `latest`) |
-| `SLM_TUNING_MODE` | `lora` (`.env.example`: `qlora`) | Adaptation mode: `lora` or `qlora` |
+| `SLM_TUNING_MODE` | `qlora` | Adaptation mode: `qlora` or `lora` |
 | `SLM_QLORA_BITS` | `4` | Quantization bit width (`4` or `8`) |
 | `SLM_QLORA_QUANT_TYPE` | `nf4` | 4-bit quant type: `nf4` or `fp4` |
 | `SLM_QLORA_DOUBLE_QUANT` | `true` | Nested double quantization |

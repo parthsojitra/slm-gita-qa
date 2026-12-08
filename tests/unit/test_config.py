@@ -73,9 +73,20 @@ def test_settings_lora_and_qlora_env_modes(monkeypatch: pytest.MonkeyPatch):
     ):
         monkeypatch.delenv(var, raising=False)
 
+    assert settings.tuning_mode == "qlora"
+    assert settings.use_4bit is True
+    assert settings.use_8bit is False
+
+    monkeypatch.setenv("SLM_TUNING_MODE", "lora")
     assert settings.tuning_mode == "lora"
     assert settings.use_4bit is False
 
+    monkeypatch.delenv("SLM_TUNING_MODE", raising=False)
+    monkeypatch.setenv("SLM_USE_4BIT", "false")
+    assert settings.tuning_mode == "lora"
+    assert settings.use_4bit is False
+
+    monkeypatch.delenv("SLM_USE_4BIT", raising=False)
     monkeypatch.setenv("SLM_TUNING_MODE", "qlora")
     assert settings.tuning_mode == "qlora"
     assert settings.use_4bit is True
