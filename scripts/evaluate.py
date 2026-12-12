@@ -37,6 +37,12 @@ def main():
         "--language", type=str, default=settings.response_language, help="hinglish | english | auto"
     )
     parser.add_argument(
+        "--use_4bit",
+        action=argparse.BooleanOptionalAction,
+        default=settings.inference_use_4bit,
+        help="Load evaluation base model in 4-bit NF4 quantization",
+    )
+    parser.add_argument(
         "--no_model",
         action="store_true",
         help="Skip loading SLM weights and evaluate retrieval + grounded Hinglish fallback",
@@ -52,6 +58,7 @@ def main():
         corpus_path=args.corpus_path,
         chapters_path=args.chapters_path,
         response_language=args.language,
+        use_4bit=args.use_4bit,
         load_model_weights=not args.no_model,
     )
 

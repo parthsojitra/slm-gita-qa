@@ -153,7 +153,7 @@ Passing conflicting flags (e.g. `--use-4bit` and `--use-8bit` together) raises a
 | `training.save_total_limit` | `2` | Keeps at most 2 intermediate `checkpoint-*` folders |
 | `training.load_best_model_at_end` | `true` | Restores checkpoint with lowest validation `loss` |
 | `training.output_dir` / `--output-dir` | `"./output/qwen-gita-cpt-qlora"` | Root artifact directory |
-| `training.versioned` / `--versioned` | `true` | Writes immutable `runs/<run_id>/` + atomic `latest` symlink (`runs/<timestamp>` or `--run-name`) |
+| `training.versioned` / `--versioned` | `true` | Writes immutable `runs/<run_id>/` + atomic `latest` symlink (falls back to `latest_run.txt` on Drive FUSE) |
 | `training.description` / `--description` (`-D`) | String | Human note persisted in `run_metadata.json` and `slm-gita runs` |
 | `training.init_adapter_path` / `--init-adapter` (`-a`) | `null` | Warm-start trainable LoRA weights from a prior adapter (e.g. `./output/qwen-gita-cpt-qlora` -> resolves `latest`) into a **new** run |
 | `training.resume_from_checkpoint` / `--resume-from-checkpoint` (`-r`) | `null` | Restore exact optimizer/scheduler/step state (`true`, run dir, or `checkpoint-*`) |
@@ -169,6 +169,7 @@ Passing conflicting flags (e.g. `--use-4bit` and `--use-8bit` together) raises a
 | `SLM_MAX_NEW_TOKENS` | `512` | Max tokens generated per question |
 | `SLM_TEMPERATURE` | `0.01` | Sampling temperature (`> 0` uses `do_sample=True`; `<= 0` greedy decoding) |
 | `SLM_TOP_P` | `0.95` | Nucleus sampling threshold |
+| `SLM_INFERENCE_USE_4BIT` / `--4bit` / `--use_4bit` | `false` | Load inference/eval base model in 4-bit NF4 (~2.5 GiB for 4B model, useful on 15 GiB T4 or 16 GiB M5) |
 | `enable_thinking` *(Engine arg)* | `False` | Passed to `apply_chat_template()` to suppress `<think>...</think>` reasoning preambles |
 | Prompt `max_length` *(Engine)* | `1536` | Input prompt truncation window (System prompt + Question + Retrieved Passages) |
 | `default_batch_size` *(Engine)* | `2` (MPS) / `8` (CUDA & CPU) | Chunk size inside `ask_batch()`, with automatic sequential retry on OOM |
@@ -214,8 +215,8 @@ All commands are exposed via both Typer (`slm-gita <subcommand>`) / standalone c
 | Test retrieval | `slm-gita retrieve "mann ko shanti"` | — | `make retrieve QUESTION="..."` |
 | Train (QLoRA CPT default) | `slm-gita train --config config/train_config.yaml` | `scripts/train.py --config config/train_config.yaml` | `make train-model` / `make train-qlora` |
 | List run registry | `slm-gita runs` | — | `make list-runs` |
-| Evaluate CPT + RAG | `slm-gita evaluate --no-model` (or `--adapter-path ...`) | `scripts/evaluate.py --no_model` | `make evaluate` |
-| Ask interactive query | `slm-gita ask "Fal ki chinta..."` | `scripts/ask.py --no_model -q "..."` | `make ask QUESTION="..."` |
+| Evaluate CPT + RAG | `slm-gita evaluate --no-model` (or `--adapter-path ... --4bit`) | `scripts/evaluate.py --no_model` (or `--use_4bit`) | `make evaluate` |
+| Ask interactive query | `slm-gita ask "Fal ki chinta..."` (optional `--4bit`) | `scripts/ask.py --no_model -q "..."` (or `--use_4bit`) | `make ask QUESTION="..."` |
 | Export merged HF weights | — | `scripts/export_merged_model.py --adapter_path ./output/qwen-gita-cpt-qlora --output_dir ./models/qwen-gita-cpt-merged` | `make export-model` |
 | Serve HTTP API | `slm-gita serve --port 8000` | `scripts/serve.py --port 8000` | `make serve` / `make serve-prod` |
 

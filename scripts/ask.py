@@ -33,6 +33,12 @@ def main():
         "--corpus_path", type=str, default=settings.corpus_path, help="Canonical verses JSONL"
     )
     parser.add_argument(
+        "--use_4bit",
+        action=argparse.BooleanOptionalAction,
+        default=settings.inference_use_4bit,
+        help="Load inference base model in 4-bit NF4 quantization",
+    )
+    parser.add_argument(
         "--no_model",
         action="store_true",
         help="Run retrieval + peaceful extractive fallback without loading SLM weights",
@@ -46,6 +52,7 @@ def main():
         corpus_path=args.corpus_path,
         top_k=args.top_k,
         response_language=args.language,
+        use_4bit=args.use_4bit,
         load_model_weights=not args.no_model,
     )
     result = engine.ask(

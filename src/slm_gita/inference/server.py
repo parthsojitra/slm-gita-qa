@@ -158,6 +158,7 @@ async def lifespan(app: FastAPI):
                 min_retrieval_score=settings.min_retrieval_score,
                 strict_citations=settings.strict_citations,
                 response_language=settings.response_language,
+                use_4bit=settings.inference_use_4bit,
             )
             record_engine_ready(True)
             logger.info("Inference engine ready", extra={"model_id": settings.model_id})

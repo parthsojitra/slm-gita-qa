@@ -29,6 +29,7 @@ from slm_gita.models.model_loader import (
     load_model,
     load_tokenizer,
     resolve_adapter_path,
+    resolve_latest_run_dir,
     resolve_tuning_mode,
     setup_peft_model,
     validate_quantization_support,
@@ -81,8 +82,7 @@ def list_training_runs(
     if not runs_dir.exists():
         return []
 
-    latest_link = base / "latest"
-    latest_resolved = latest_link.resolve() if latest_link.exists() else None
+    latest_resolved = resolve_latest_run_dir(base)
 
     entries: list[dict[str, Any]] = []
     for run_path in sorted(runs_dir.iterdir(), key=lambda p: p.name, reverse=True):
@@ -220,30 +220,57 @@ class GitaCPTTrainingPipeline:
             return
 
         relative_target = Path("runs") / self.run_id
+        pointer_file = self.base_output_dir / "latest_run.txt"
         tmp_link = self.base_output_dir / f".latest.tmp.{os.getpid()}"
         if tmp_link.exists() or tmp_link.is_symlink():
             tmp_link.unlink()
 
+        symlink_created = False
         try:
             tmp_link.symlink_to(relative_target)
             os.replace(tmp_link, self.latest_path)
+            symlink_created = True
         except OSError:
             if tmp_link.exists() or tmp_link.is_symlink():
                 tmp_link.unlink()
             if self.latest_path.exists() or self.latest_path.is_symlink():
                 self.latest_path.unlink()
-            self.latest_path.symlink_to(relative_target)
+            try:
+                self.latest_path.symlink_to(relative_target)
+                symlink_created = True
+            except OSError as exc:
+                logger.warning(
+                    "Symlinks not supported on filesystem (e.g. Google Drive); writing latest_run.txt fallback pointer",
+                    extra={"output_dir": str(self.base_output_dir), "error": str(exc)},
+                )
 
-        logger.info(
-            "Updated latest adapter symlink",
-            extra={"latest_path": str(self.latest_path), "target": str(relative_target)},
-        )
+        if symlink_created:
+            if pointer_file.exists():
+                pointer_file.unlink()
+            logger.info(
+                "Updated latest adapter symlink",
+                extra={"latest_path": str(self.latest_path), "target": str(relative_target)},
+            )
+        else:
+            pointer_file.write_text(relative_target.as_posix() + "\n", encoding="utf-8")
+            logger.info(
+                "Updated latest adapter pointer file",
+                extra={"pointer_file": str(pointer_file), "target": str(relative_target)},
+            )
 
     def _resolve_resume_checkpoint(
         self, resume_from_checkpoint: str | Path | bool | None
     ) -> str | None:
         if resume_from_checkpoint is None or resume_from_checkpoint is False:
             return None
+
+        auto_latest = resume_from_checkpoint is True
+        if not auto_latest and isinstance(resume_from_checkpoint, str):
+            norm = resume_from_checkpoint.strip().lower()
+            if norm in ("", "false", "0", "no", "none"):
+                return None
+            if norm in ("true", "1", "yes", "latest"):
+                auto_latest = True
 
         def _latest_checkpoint_in(directory: Path) -> Path | None:
             if not directory.exists():
@@ -259,10 +286,16 @@ class GitaCPTTrainingPipeline:
                 return None
             return max(candidates, key=lambda p: int(p.name.split("-")[-1]))
 
-        if resume_from_checkpoint is True:
+        if auto_latest:
             search_dirs = [self.output_dir]
-            if self.latest_path.exists():
-                search_dirs.append(self.latest_path.resolve())
+            latest_run_dir = resolve_latest_run_dir(self.base_output_dir)
+            if latest_run_dir is not None:
+                search_dirs.append(latest_run_dir)
+            runs_root = self.base_output_dir / "runs"
+            if runs_root.is_dir():
+                for run_dir in sorted(runs_root.iterdir(), key=lambda p: p.name, reverse=True):
+                    if run_dir.is_dir() and run_dir not in search_dirs:
+                        search_dirs.append(run_dir)
             search_dirs.append(self.base_output_dir)
             for candidate_dir in search_dirs:
                 found = _latest_checkpoint_in(candidate_dir)

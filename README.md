@@ -9,7 +9,7 @@
 
 A production-grade, **unsupervised Continued Pre-Training (CPT)** and **grounded Retrieval-Augmented Generation (RAG)** toolkit built around **`Qwen/Qwen3.5-4B`** (defaulting to **4-bit NF4 QLoRA**) that delivers compassionate, peaceful Bhagavad Gita guidance in warm **Hinglish** (and English) with strictly verifiable `[BG chapter.verse]` citations.
 
-> **Documentation Hub**: For complete system blueprints, transformer/QLoRA internals, and every hyperparameter, start in **[docs/README.md](docs/README.md)** — featuring **[Solution Architecture](docs/solution_architecture.md)**, **[Design Decisions](docs/design_decisions.md)**, **[LLM Architecture Guide](docs/llm_architecture_guide.md)**, and **[Parameters Reference](docs/parameters_reference.md)**.
+> **Documentation Hub**: For complete system blueprints, Colab T4 + Google Drive setup, transformer/QLoRA internals, and every hyperparameter, start in **[docs/README.md](docs/README.md)** — featuring **[Solution Architecture](docs/solution_architecture.md)**, **[Design Decisions](docs/design_decisions.md)**, **[LLM Architecture Guide](docs/llm_architecture_guide.md)**, **[Colab T4 + Drive Guide](docs/colab_training_guide.md)**, and **[Parameters Reference](docs/parameters_reference.md)**.
 
 ---
 
@@ -86,7 +86,10 @@ slm-gita-qa/
 │   ├── solution_architecture.md    # End-to-end architecture, sequence diagrams & artifact layout
 │   ├── design_decisions.md         # Engineering tradeoffs (CPT vs SFT, QLoRA default, grounding)
 │   ├── llm_architecture_guide.md   # Qwen3.5 GatedDeltaNet+GQA, NF4 QLoRA, LoRA, padding & prefill/decode
+│   ├── colab_training_guide.md     # Google Colab T4 + Google Drive CPT training & local handoff guide
 │   └── parameters_reference.md     # Complete reference for configs, env vars, CLI/API flags & debugging
+├── notebooks/
+│   └── colab_train_cpt_qlora.ipynb # Ready-to-run Colab T4 QLoRA CPT notebook backed by Google Drive
 ├── scripts/
 │   ├── ingest_corpus.py            # Download/normalize 701 Gita verses & Hinglish romanization
 │   ├── generate_data.py            # Build verse-disjoint unsupervised CPT splits + external text blend
@@ -266,6 +269,8 @@ Inspect all immutable run folders (`output/qwen-gita-cpt-qlora/runs/<run_id>/`) 
 ```bash
 .venv/bin/slm-gita runs
 ```
+
+> **Training on Google Colab (Free T4 GPU + Google Drive)**: Open [notebooks/colab_train_cpt_qlora.ipynb](notebooks/colab_train_cpt_qlora.ipynb) and follow [docs/colab_training_guide.md](docs/colab_training_guide.md) to keep `data/` and `output/` persisted on Google Drive and pull only the compact ~65 MB LoRA adapter back locally for inference.
 
 ---
 

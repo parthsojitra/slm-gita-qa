@@ -174,7 +174,12 @@ class GitaQAEngine:
             )
 
             try:
-                tokenizer_source = self.adapter_path or self.model_id_or_path
+                tokenizer_source = (
+                    self.adapter_path
+                    if self.adapter_path
+                    and (Path(self.adapter_path) / "tokenizer_config.json").exists()
+                    else self.model_id_or_path
+                )
                 self.tokenizer = AutoTokenizer.from_pretrained(
                     tokenizer_source,
                     trust_remote_code=True,

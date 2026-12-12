@@ -394,6 +394,11 @@ def ask_cli(
         "-l",
         help="Response style: hinglish, english, or auto",
     ),
+    use_4bit: bool = typer.Option(
+        settings.inference_use_4bit,
+        "--4bit/--no-4bit",
+        help="Load inference base model in 4-bit NF4 (recommended on 15 GiB T4 / 16 GiB M5)",
+    ),
     no_model: bool = typer.Option(
         False, "--no-model", help="Skip loading SLM weights and use peaceful extractive fallback"
     ),
@@ -409,6 +414,7 @@ def ask_cli(
         chapters_path=chapters_path,
         top_k=top_k,
         response_language=language,
+        use_4bit=use_4bit,
         load_model_weights=not no_model,
     )
     result = engine.ask(question, top_k=top_k, chapter=chapter, speaker=speaker, language=language)
@@ -457,6 +463,11 @@ def evaluate_cli(
     language: str = typer.Option(
         settings.response_language, "--language", "-l", help="Evaluation response style"
     ),
+    use_4bit: bool = typer.Option(
+        settings.inference_use_4bit,
+        "--4bit/--no-4bit",
+        help="Load evaluation base model in 4-bit NF4",
+    ),
     no_model: bool = typer.Option(
         False, "--no-model", help="Evaluate retrieval + grounded Hinglish RAG without SLM weights"
     ),
@@ -472,6 +483,7 @@ def evaluate_cli(
         corpus_path=corpus_path,
         chapters_path=chapters_path,
         response_language=language,
+        use_4bit=use_4bit,
         load_model_weights=not no_model,
     )
 

@@ -207,3 +207,53 @@ def test_versioned_cpt_pipeline_runs_with_dummy_model(tmp_path: Path, dummy_toke
     meta = json.loads((out_dir / "runs" / "run_cpt_01" / "run_metadata.json").read_text())
     assert meta["description"] == "Unsupervised CPT unit test run"
     assert meta["training_params"]["training_mode"] == "unsupervised_cpt"
+
+
+def test_latest_pointer_fallback_when_symlinks_unsupported(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    out_dir = tmp_path / "drive_mount_output"
+    pipeline = GitaCPTTrainingPipeline(
+        model_id="Qwen/Qwen3.5-2B",
+        output_dir=out_dir,
+        versioned=True,
+        run_name="run_drive_01",
+    )
+    run_dir = out_dir / "runs" / "run_drive_01"
+    ckpt_dir = run_dir / "checkpoint-50"
+    ckpt_dir.mkdir(parents=True, exist_ok=True)
+    (run_dir / "adapter_config.json").write_text("{}", encoding="utf-8")
+    (ckpt_dir / "trainer_state.json").write_text("{}", encoding="utf-8")
+
+    def _deny_symlink(self, target, target_is_directory=False):
+        raise OSError("Operation not supported on Google Drive FUSE")
+
+    monkeypatch.setattr(Path, "symlink_to", _deny_symlink)
+    pipeline._update_latest_symlink()
+
+    pointer = out_dir / "latest_run.txt"
+    assert pointer.exists()
+    assert pointer.read_text(encoding="utf-8").strip() == "runs/run_drive_01"
+    assert resolve_adapter_path(out_dir) == str(run_dir.resolve())
+    assert pipeline._resolve_resume_checkpoint(True) == str(ckpt_dir.resolve())
+    assert pipeline._resolve_resume_checkpoint("true") == str(ckpt_dir.resolve())
+    assert pipeline._resolve_resume_checkpoint("false") is None
+    runs = list_training_runs(out_dir)
+    assert len(runs) == 1
+    assert runs[0]["is_latest"] is True
+
+
+def test_resume_finds_unfinished_run_checkpoint_after_disconnect(tmp_path: Path):
+    out_dir = tmp_path / "drive_output"
+    unfinished_ckpt = out_dir / "runs" / "20261212_120000" / "checkpoint-50"
+    unfinished_ckpt.mkdir(parents=True, exist_ok=True)
+    (unfinished_ckpt / "trainer_state.json").write_text("{}", encoding="utf-8")
+
+    # Simulate fresh pipeline after Colab disconnect before latest pointer was written
+    resumed_pipeline = GitaCPTTrainingPipeline(
+        model_id="Qwen/Qwen3.5-2B",
+        output_dir=out_dir,
+        versioned=True,
+        run_name="20261212_130000",
+    )
+    assert resumed_pipeline._resolve_resume_checkpoint("true") == str(unfinished_ckpt.resolve())

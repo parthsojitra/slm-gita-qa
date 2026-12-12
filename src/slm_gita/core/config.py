@@ -251,6 +251,10 @@ class Settings:
     def top_p(self) -> float:
         return float(os.getenv("SLM_TOP_P", "0.95"))
 
+    @property
+    def inference_use_4bit(self) -> bool:
+        return os.getenv("SLM_INFERENCE_USE_4BIT", "false").lower() in ("true", "1", "yes")
+
     # ------------------------------------------------------------------
     # Server
     # ------------------------------------------------------------------
