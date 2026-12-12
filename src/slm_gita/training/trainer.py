@@ -24,6 +24,7 @@ from slm_gita.core.logging import get_logger
 from slm_gita.core.telemetry import get_tracer
 from slm_gita.models.model_loader import (
     clear_device_cache,
+    cuda_supports_native_bf16,
     get_device_and_dtype,
     get_lora_config,
     load_model,
@@ -515,7 +516,7 @@ class GitaCPTTrainingPipeline:
 
             if dev_name == "cuda":
                 use_cpu = False
-                bf16 = torch.cuda.is_bf16_supported()
+                bf16 = cuda_supports_native_bf16()
                 fp16 = not bf16
             else:
                 use_cpu = dev_name == "cpu"
@@ -619,6 +620,14 @@ class GitaCPTTrainingPipeline:
                 trainer_kwargs["tokenizer"] = self.tokenizer
 
             trainer = SFTTrainer(**trainer_kwargs)
+
+            # TRL casts quantized trainable LoRA parameters to bfloat16 regardless of args.
+            # On pre-Ampere CUDA GPUs (e.g. Tesla T4 SM 7.5) running fp16, restore float32
+            # so GradScaler unscaling works and BF16-only CUDA kernels are not invoked.
+            if dev_name == "cuda" and fp16 and not bf16 and trainer.model is not None:
+                for param in trainer.model.parameters():
+                    if param.requires_grad and param.dtype == torch.bfloat16:
+                        param.data = param.data.to(torch.float32)
 
             logger.info(
                 "Starting unsupervised CPT training",

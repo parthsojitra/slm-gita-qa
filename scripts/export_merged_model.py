@@ -9,7 +9,11 @@ from peft import PeftModel
 from transformers import AutoModelForCausalLM, AutoTokenizer
 
 from slm_gita.core.config import settings, to_relative_path
-from slm_gita.models.model_loader import resolve_adapter_path
+from slm_gita.models.model_loader import (
+    cuda_supports_native_bf16,
+    get_from_pretrained_dtype_kwargs,
+    resolve_adapter_path,
+)
 
 
 def main():
@@ -30,14 +34,10 @@ def main():
     except Exception:
         tokenizer = AutoTokenizer.from_pretrained(args.base_model, trust_remote_code=True)
 
-    dtype = (
-        torch.bfloat16
-        if torch.cuda.is_available() and torch.cuda.is_bf16_supported()
-        else torch.float16
-    )
+    dtype = torch.bfloat16 if cuda_supports_native_bf16() else torch.float16
     base_model = AutoModelForCausalLM.from_pretrained(
         args.base_model,
-        torch_dtype=dtype,
+        **get_from_pretrained_dtype_kwargs(dtype),
         device_map="auto",
         trust_remote_code=True,
     )

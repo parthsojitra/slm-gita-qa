@@ -20,6 +20,7 @@ from slm_gita.inference.verifier import verify_grounding
 from slm_gita.models.model_loader import (
     clear_device_cache,
     get_device_and_dtype,
+    get_from_pretrained_dtype_kwargs,
     load_model,
     resolve_adapter_path,
 )
@@ -199,7 +200,7 @@ class GitaQAEngine:
                 else:
                     base_model = AutoModelForCausalLM.from_pretrained(
                         self.model_id_or_path,
-                        torch_dtype=self.dtype,
+                        **get_from_pretrained_dtype_kwargs(self.dtype),
                         trust_remote_code=True,
                         low_cpu_mem_usage=True,
                         revision=self.model_revision,

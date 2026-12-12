@@ -16,6 +16,8 @@ from transformers import (
 )
 
 from slm_gita.models.model_loader import (
+    cuda_supports_native_bf16,
+    get_device_and_dtype,
     get_lora_config,
     resolve_adapter_path,
     resolve_quantization_settings_from_config,
@@ -257,3 +259,22 @@ def test_resume_finds_unfinished_run_checkpoint_after_disconnect(tmp_path: Path)
         run_name="20261212_130000",
     )
     assert resumed_pipeline._resolve_resume_checkpoint("true") == str(unfinished_ckpt.resolve())
+
+
+def test_cuda_supports_native_bf16_ignores_emulation(monkeypatch: pytest.MonkeyPatch):
+    import torch
+
+    monkeypatch.setattr(torch.cuda, "is_available", lambda: True)
+
+    def _fake_is_bf16_supported(including_emulation: bool = True) -> bool:
+        return bool(including_emulation)
+
+    monkeypatch.setattr(torch.cuda, "is_bf16_supported", _fake_is_bf16_supported)
+    assert cuda_supports_native_bf16() is False
+    dev, dtype, dev_name = get_device_and_dtype()
+    assert (dev.type, dtype, dev_name) == ("cuda", torch.float16, "cuda")
+
+    monkeypatch.setattr(torch.cuda, "is_bf16_supported", lambda including_emulation=True: True)
+    assert cuda_supports_native_bf16() is True
+    dev2, dtype2, dev_name2 = get_device_and_dtype()
+    assert (dev2.type, dtype2, dev_name2) == ("cuda", torch.bfloat16, "cuda")

@@ -275,11 +275,31 @@ def clear_device_cache() -> None:
         torch.cuda.empty_cache()
 
 
+def cuda_supports_native_bf16() -> bool:
+    """Return True only when CUDA hardware natively supports BF16 (Ampere SM >= 8.0)."""
+    if not torch.cuda.is_available():
+        return False
+    try:
+        return bool(torch.cuda.is_bf16_supported(including_emulation=False))
+    except TypeError:
+        props = torch.cuda.get_device_properties(torch.cuda.current_device())
+        return int(getattr(props, "major", 0)) >= 8
+
+
+def get_from_pretrained_dtype_kwargs(dtype: torch.dtype) -> dict[str, torch.dtype]:
+    """Return ``dtype`` (transformers >= 4.56) or ``torch_dtype`` without deprecation warnings."""
+    import transformers
+    from packaging.version import Version
+
+    key = "dtype" if Version(transformers.__version__) >= Version("4.56.0") else "torch_dtype"
+    return {key: dtype}
+
+
 def get_device_and_dtype() -> tuple[torch.device, torch.dtype, str]:
     """Detect available compute device and optimal floating point precision."""
     if torch.cuda.is_available():
         device = torch.device("cuda")
-        dtype = torch.bfloat16 if torch.cuda.is_bf16_supported() else torch.float16
+        dtype = torch.bfloat16 if cuda_supports_native_bf16() else torch.float16
         return device, dtype, "cuda"
     if torch.backends.mps.is_available():
         return torch.device("mps"), torch.float16, "mps"
@@ -358,7 +378,7 @@ def load_model(
     )
     kwargs: dict[str, Any] = {
         "trust_remote_code": trust_remote_code,
-        "torch_dtype": selected_dtype,
+        **get_from_pretrained_dtype_kwargs(selected_dtype),
         "low_cpu_mem_usage": True,
     }
     if revision:
