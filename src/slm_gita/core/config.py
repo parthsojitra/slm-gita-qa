@@ -359,3 +359,66 @@ def load_yaml_config(config_path: str | Path) -> dict[str, Any]:
     if not isinstance(data, dict):
         raise ValueError(f"Expected top-level mapping in YAML config: {path}")
     return data
+
+
+def resolve_training_settings_from_config(
+    raw_cfg: dict[str, Any] | None = None,
+    *,
+    cli_model_id: str | None = None,
+    cli_output_dir: str | Path | None = None,
+    cli_epochs: int | None = None,
+    cli_batch_size: int | None = None,
+    cli_grad_accum: int | None = None,
+    cli_learning_rate: float | None = None,
+    cli_max_length: int | None = None,
+    cli_packing: bool | None = None,
+    cli_lora_r: int | None = None,
+    cli_lora_alpha: int | None = None,
+    cli_lora_dropout: float | None = None,
+    cli_versioned: bool | None = None,
+    cli_description: str | None = None,
+    cli_init_adapter: str | Path | None = None,
+    cli_resume_from_checkpoint: str | None = None,
+) -> dict[str, Any]:
+    """Merge training options with strict ``CLI > YAML config > default`` precedence."""
+    m_cfg = (raw_cfg or {}).get("model", {})
+    l_cfg = (raw_cfg or {}).get("lora", {})
+    t_cfg = (raw_cfg or {}).get("training", {})
+
+    def _pick(cli_val: Any, yaml_val: Any, default: Any) -> Any:
+        if cli_val is not None:
+            return cli_val
+        if yaml_val is not None:
+            return yaml_val
+        return default
+
+    return {
+        "model_id": str(_pick(cli_model_id, m_cfg.get("model_id"), settings.model_id)),
+        "output_dir": str(
+            _pick(cli_output_dir, t_cfg.get("output_dir"), "./output/qwen-gita-cpt-qlora")
+        ),
+        "epochs": int(_pick(cli_epochs, t_cfg.get("num_train_epochs"), 2)),
+        "batch_size": int(_pick(cli_batch_size, t_cfg.get("per_device_train_batch_size"), 1)),
+        "eval_batch_size": t_cfg.get("per_device_eval_batch_size"),
+        "grad_accum": int(_pick(cli_grad_accum, t_cfg.get("gradient_accumulation_steps"), 16)),
+        "learning_rate": float(_pick(cli_learning_rate, t_cfg.get("learning_rate"), 1e-4)),
+        "max_length": int(_pick(cli_max_length, t_cfg.get("max_length"), 1024)),
+        "packing": bool(_pick(cli_packing, t_cfg.get("packing"), False)),
+        "dataset_text_field": str(t_cfg.get("dataset_text_field", "text")),
+        "warmup_ratio": float(t_cfg.get("warmup_ratio", 0.05)),
+        "logging_steps": int(t_cfg.get("logging_steps", 10)),
+        "eval_steps": t_cfg.get("eval_steps", 50),
+        "save_total_limit": int(t_cfg.get("save_total_limit", 2)),
+        "gradient_checkpointing": t_cfg.get("gradient_checkpointing"),
+        "load_best_model_at_end": bool(t_cfg.get("load_best_model_at_end", False)),
+        "lora_r": int(_pick(cli_lora_r, l_cfg.get("r"), 16)),
+        "lora_alpha": int(_pick(cli_lora_alpha, l_cfg.get("lora_alpha"), 32)),
+        "lora_dropout": float(_pick(cli_lora_dropout, l_cfg.get("lora_dropout"), 0.05)),
+        "lora_target_modules": l_cfg.get("target_modules"),
+        "versioned": bool(_pick(cli_versioned, t_cfg.get("versioned"), True)),
+        "description": _pick(cli_description, t_cfg.get("description"), None),
+        "init_adapter_path": _pick(cli_init_adapter, t_cfg.get("init_adapter_path"), None),
+        "resume_from_checkpoint": _pick(
+            cli_resume_from_checkpoint, t_cfg.get("resume_from_checkpoint"), None
+        ),
+    }

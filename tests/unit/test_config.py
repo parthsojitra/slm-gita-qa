@@ -9,6 +9,7 @@ import pytest
 from slm_gita.core.config import (
     PROJECT_ROOT,
     load_yaml_config,
+    resolve_training_settings_from_config,
     settings,
     strip_repo_path_prefix,
     to_relative_path,
@@ -112,3 +113,17 @@ def test_to_relative_path_and_strip_repo_prefix(tmp_path: Path):
     )
     assert cleaned["output_dir"] == "output/qwen-gita-cpt-qlora/runs/r1"
     assert cleaned["nested"][0] == "output/qwen-gita-cpt-qlora/runs/r1/checkpoint-50"
+
+
+def test_resolve_training_settings_cli_overrides_yaml():
+    cfg = load_yaml_config("config/train_config.yaml")
+    merged = resolve_training_settings_from_config(
+        cfg,
+        cli_output_dir="/content/drive/MyDrive/slm-gita-qa/output/custom",
+        cli_epochs=4,
+        cli_learning_rate=5e-5,
+    )
+    assert merged["output_dir"] == "/content/drive/MyDrive/slm-gita-qa/output/custom"
+    assert merged["epochs"] == 4
+    assert merged["learning_rate"] == 5e-5
+    assert merged["model_id"] == "Qwen/Qwen3.5-4B"

@@ -9,7 +9,11 @@ from rich.console import Console
 from rich.panel import Panel
 from rich.table import Table
 
-from slm_gita.core.config import load_yaml_config, settings
+from slm_gita.core.config import (
+    load_yaml_config,
+    resolve_training_settings_from_config,
+    settings,
+)
 
 app = typer.Typer(help="SLM-Gita: Unsupervised CPT & Grounded Hinglish Bhagavad Gita Guidance CLI")
 console = Console()
@@ -227,16 +231,25 @@ def train_cli(
     ),
     model_id: str | None = typer.Option(None, "--model-id", "-m", help="Hugging Face Model ID"),
     data_dir: Path = typer.Option(Path("./data"), "--data-dir", "-d", help="Data directory"),
-    output_dir: Path = typer.Option(
-        Path("./output/qwen-gita-cpt-qlora"), "--output-dir", "-o", help="Adapter save directory"
+    output_dir: Path | None = typer.Option(
+        None,
+        "--output-dir",
+        "-o",
+        help="Adapter save directory (default ./output/qwen-gita-cpt-qlora)",
     ),
-    epochs: int = typer.Option(2, "--epochs", "-e", help="Training epochs"),
-    batch_size: int = typer.Option(1, "--batch-size", "-b", help="Per-device train batch size"),
-    grad_accum: int = typer.Option(16, "--grad-accum", help="Gradient accumulation steps"),
-    learning_rate: float = typer.Option(1e-4, "--learning-rate", "--lr", help="Learning rate"),
-    max_length: int = typer.Option(1024, "--max-length", help="Max sequence length"),
-    packing: bool = typer.Option(False, "--packing/--no-packing", help="Pack short CPT documents"),
-    lora_r: int = typer.Option(16, "--lora-r", help="LoRA rank dimension"),
+    epochs: int | None = typer.Option(None, "--epochs", "-e", help="Training epochs"),
+    batch_size: int | None = typer.Option(
+        None, "--batch-size", "-b", help="Per-device train batch size"
+    ),
+    grad_accum: int | None = typer.Option(None, "--grad-accum", help="Gradient accumulation steps"),
+    learning_rate: float | None = typer.Option(
+        None, "--learning-rate", "--lr", help="Learning rate"
+    ),
+    max_length: int | None = typer.Option(None, "--max-length", help="Max sequence length"),
+    packing: bool | None = typer.Option(
+        None, "--packing/--no-packing", help="Pack short CPT documents"
+    ),
+    lora_r: int | None = typer.Option(None, "--lora-r", help="LoRA rank dimension"),
     tuning_mode: str | None = typer.Option(None, "--tuning-mode", "--mode", help="lora or qlora"),
     use_4bit: bool | None = typer.Option(None, "--4bit/--no-4bit", help="Enable 4-bit QLoRA"),
     use_8bit: bool | None = typer.Option(None, "--8bit/--no-8bit", help="Enable 8-bit QLoRA"),
@@ -246,8 +259,8 @@ def train_cli(
         None, "--double-quant/--no-double-quant", help="Double quantization"
     ),
     compute_dtype: str | None = typer.Option(None, "--compute-dtype", help="Compute dtype"),
-    versioned: bool = typer.Option(
-        True, "--versioned/--no-versioned", help="Save to runs/<timestamp>/ and update latest"
+    versioned: bool | None = typer.Option(
+        None, "--versioned/--no-versioned", help="Save to runs/<timestamp>/ and update latest"
     ),
     run_name: str | None = typer.Option(None, "--run-name", help="Custom run directory name"),
     description: str | None = typer.Option(
@@ -265,57 +278,23 @@ def train_cli(
     from slm_gita.models.model_loader import resolve_quantization_settings_from_config
     from slm_gita.training.trainer import GitaCPTTrainingPipeline
 
-    lora_alpha = 32
-    lora_dropout = 0.05
-    lora_target_modules: list[str] | str | None = None
-    dataset_text_field = "text"
-    warmup_ratio = 0.05
-    logging_steps = 10
-    eval_steps = 50
-    save_total_limit = 2
-    eval_batch_size: int | None = None
-    gradient_checkpointing: bool | None = None
-    load_best_model_at_end = False
-    resolved_model_id = model_id
-    init_adapter_path: str | Path | None = init_adapter
-    resume_ckpt: str | bool | None = resume_from_checkpoint
-    raw_cfg: dict | None = None
-
-    if config is not None:
-        raw_cfg = load_yaml_config(config)
-        m_cfg = raw_cfg.get("model", {})
-        l_cfg = raw_cfg.get("lora", {})
-        t_cfg = raw_cfg.get("training", {})
-        if resolved_model_id is None:
-            resolved_model_id = m_cfg.get("model_id")
-        lora_r = int(l_cfg.get("r", lora_r))
-        lora_alpha = int(l_cfg.get("lora_alpha", lora_alpha))
-        lora_dropout = float(l_cfg.get("lora_dropout", lora_dropout))
-        lora_target_modules = l_cfg.get("target_modules", lora_target_modules)
-        output_dir = Path(t_cfg.get("output_dir", output_dir))
-        versioned = bool(t_cfg.get("versioned", versioned))
-        if description is None:
-            description = t_cfg.get("description")
-        if init_adapter_path is None:
-            init_adapter_path = t_cfg.get("init_adapter_path")
-        if resume_ckpt is None:
-            resume_ckpt = t_cfg.get("resume_from_checkpoint")
-        dataset_text_field = str(t_cfg.get("dataset_text_field", dataset_text_field))
-        packing = bool(t_cfg.get("packing", packing))
-        epochs = int(t_cfg.get("num_train_epochs", epochs))
-        batch_size = int(t_cfg.get("per_device_train_batch_size", batch_size))
-        eval_batch_size = t_cfg.get("per_device_eval_batch_size")
-        grad_accum = int(t_cfg.get("gradient_accumulation_steps", grad_accum))
-        learning_rate = float(t_cfg.get("learning_rate", learning_rate))
-        max_length = int(t_cfg.get("max_length", max_length))
-        warmup_ratio = float(t_cfg.get("warmup_ratio", warmup_ratio))
-        gradient_checkpointing = t_cfg.get("gradient_checkpointing")
-        load_best_model_at_end = bool(t_cfg.get("load_best_model_at_end", load_best_model_at_end))
-        logging_steps = int(t_cfg.get("logging_steps", logging_steps))
-        eval_steps = t_cfg.get("eval_steps", eval_steps)
-        save_total_limit = int(t_cfg.get("save_total_limit", save_total_limit))
-
-    resolved_model_id = str(resolved_model_id or settings.model_id)
+    raw_cfg = load_yaml_config(config) if config is not None else None
+    train_cfg = resolve_training_settings_from_config(
+        raw_cfg,
+        cli_model_id=model_id,
+        cli_output_dir=output_dir,
+        cli_epochs=epochs,
+        cli_batch_size=batch_size,
+        cli_grad_accum=grad_accum,
+        cli_learning_rate=learning_rate,
+        cli_max_length=max_length,
+        cli_packing=packing,
+        cli_lora_r=lora_r,
+        cli_versioned=versioned,
+        cli_description=description,
+        cli_init_adapter=init_adapter,
+        cli_resume_from_checkpoint=resume_from_checkpoint,
+    )
     quant_settings = resolve_quantization_settings_from_config(
         raw_cfg,
         cli_tuning_mode=tuning_mode,
@@ -328,17 +307,17 @@ def train_cli(
     )
 
     console.print(
-        f"[bold blue]Starting Unsupervised CPT Pipeline for {resolved_model_id} "
-        f"(mode={quant_settings['tuning_mode']})[/bold blue]"
+        f"[bold blue]Starting Unsupervised CPT Pipeline for {train_cfg['model_id']} "
+        f"(mode={quant_settings['tuning_mode']}, output_dir={train_cfg['output_dir']})[/bold blue]"
     )
     dataset = load_hf_dataset_from_dir(data_dir)
     pipeline = GitaCPTTrainingPipeline(
-        model_id=resolved_model_id,
-        output_dir=output_dir,
-        lora_r=lora_r,
-        lora_alpha=lora_alpha,
-        lora_dropout=lora_dropout,
-        lora_target_modules=lora_target_modules,
+        model_id=train_cfg["model_id"],
+        output_dir=train_cfg["output_dir"],
+        lora_r=train_cfg["lora_r"],
+        lora_alpha=train_cfg["lora_alpha"],
+        lora_dropout=train_cfg["lora_dropout"],
+        lora_target_modules=train_cfg["lora_target_modules"],
         tuning_mode=quant_settings["tuning_mode"],
         use_4bit=quant_settings["use_4bit"],
         use_8bit=quant_settings["use_8bit"],
@@ -346,28 +325,28 @@ def train_cli(
         bnb_4bit_quant_type=quant_settings["bnb_4bit_quant_type"],
         bnb_4bit_use_double_quant=quant_settings["bnb_4bit_use_double_quant"],
         bnb_4bit_compute_dtype=quant_settings["bnb_4bit_compute_dtype"],
-        versioned=versioned,
+        versioned=train_cfg["versioned"],
         run_name=run_name,
-        description=description,
-        init_adapter_path=init_adapter_path,
+        description=train_cfg["description"],
+        init_adapter_path=train_cfg["init_adapter_path"],
     )
     metrics = pipeline.train(
         dataset=dataset,
-        dataset_text_field=dataset_text_field,
-        packing=packing,
-        num_train_epochs=epochs,
-        per_device_train_batch_size=batch_size,
-        per_device_eval_batch_size=eval_batch_size,
-        gradient_accumulation_steps=grad_accum,
-        learning_rate=learning_rate,
-        max_length=max_length,
-        warmup_ratio=warmup_ratio,
-        logging_steps=logging_steps,
-        eval_steps=eval_steps,
-        save_total_limit=save_total_limit,
-        gradient_checkpointing=gradient_checkpointing,
-        load_best_model_at_end=load_best_model_at_end,
-        resume_from_checkpoint=resume_ckpt,
+        dataset_text_field=train_cfg["dataset_text_field"],
+        packing=train_cfg["packing"],
+        num_train_epochs=train_cfg["epochs"],
+        per_device_train_batch_size=train_cfg["batch_size"],
+        per_device_eval_batch_size=train_cfg["eval_batch_size"],
+        gradient_accumulation_steps=train_cfg["grad_accum"],
+        learning_rate=train_cfg["learning_rate"],
+        max_length=train_cfg["max_length"],
+        warmup_ratio=train_cfg["warmup_ratio"],
+        logging_steps=train_cfg["logging_steps"],
+        eval_steps=train_cfg["eval_steps"],
+        save_total_limit=train_cfg["save_total_limit"],
+        gradient_checkpointing=train_cfg["gradient_checkpointing"],
+        load_best_model_at_end=train_cfg["load_best_model_at_end"],
+        resume_from_checkpoint=train_cfg["resume_from_checkpoint"],
     )
     console.print(f"[bold green]Unsupervised CPT complete! Metrics: {metrics}[/bold green]")
 
