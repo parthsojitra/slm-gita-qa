@@ -41,14 +41,14 @@ coverage.xml
 .AppleDouble
 .LSOverride
 
-# Training, retrieval cache & model outputs
-output/
-models/
-checkpoints/
-runs/
-wandb/
-data/raw/
-data/index/
+# Training, retrieval cache & model outputs (root-anchored so src/slm_gita/models is never ignored)
+/output/
+/models/
+/checkpoints/
+/runs/
+/wandb/
+/data/raw/
+/data/index/
 *.safetensors
 *.bin
 *.pt
@@ -57,7 +57,7 @@ data/index/
 
 # Logs
 *.log
-logs/
+/logs/
 
 # Editor / IDE
 .idea/
